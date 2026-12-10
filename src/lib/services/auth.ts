@@ -13,8 +13,70 @@ function isSupabaseMode(): boolean {
     return process.env.NEXT_PUBLIC_BACKEND === "supabase";
 }
 
-function emailFromPhone(phone: string): string {
-    return `${phone.trim()}${HIDDEN_EMAIL_DOMAIN}`;
+function isNetworkError(err: unknown): boolean {
+    if (err instanceof TypeError) {
+        return true;
+    }
+    if (typeof err === "object" && err !== null) {
+        const maybeErr = err as {
+            name?: unknown;
+            message?: unknown;
+            status?: unknown;
+            details?: unknown;
+        };
+        if (
+            maybeErr.name === "AuthRetryableFetchError" ||
+            maybeErr.name === "AbortError"
+        ) {
+            return true;
+        }
+        if (typeof maybeErr.status === "number" && maybeErr.status === 0) {
+            return true;
+        }
+        const msg =
+            typeof maybeErr.message === "string"
+                ? maybeErr.message.toLowerCase()
+                : "";
+        const details =
+            typeof maybeErr.details === "string"
+                ? maybeErr.details.toLowerCase()
+                : "";
+        const combined = `${msg} ${details}`;
+        if (
+            combined.includes("failed to fetch") ||
+            combined.includes("load failed") ||
+            combined.includes("networkerror") ||
+            combined.includes("network request failed") ||
+            combined.includes("fetch failed") ||
+            combined.includes("err_network") ||
+            combined.includes("econnrefused") ||
+            combined.includes("enotfound") ||
+            combined.includes("etimedout")
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function rethrowAuthError(err: unknown): never {
+    if (err instanceof Error && err.message === "errConfig") {
+        throw err;
+    }
+    if (err instanceof TypeError) {
+        const msg = err.message.toLowerCase();
+        if (msg.includes("invalid url") || msg.includes("failed to construct 'url'")) {
+            throw new Error("errConfig");
+        }
+        throw new Error("errNetwork");
+    }
+    if (isNetworkError(err)) {
+        throw new Error("errNetwork");
+    }
+    if (err instanceof Error) {
+        throw err;
+    }
+    throw new Error(String(err));
 }
 
 function getStoredUsers(): Profile[] {
@@ -108,44 +170,54 @@ export async function login(phone: string, password?: string): Promise<Profile> 
         return mergedUser;
     }
 
-    const supabase = getSupabase();
-    const email = `${trimmedPhone}${HIDDEN_EMAIL_DOMAIN}`;
+    try {
+        const supabase = getSupabase();
+        const email = `${trimmedPhone}${HIDDEN_EMAIL_DOMAIN}`;
 
-    const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password: password || "",
-    });
+        const { data, error } = await supabase.auth.signInWithPassword({
+            email,
+            password: password || "",
+        });
 
-    if (error) {
-        console.error(error);
-        const isInvalidCreds =
-            error.code === "invalid_credentials" ||
-            error.message.includes("Invalid login credentials") ||
-            error.message.toLowerCase().includes("invalid login credentials");
-        if (isInvalidCreds) {
+        if (error) {
+            console.error(error);
+            if (isNetworkError(error)) {
+                throw new Error("errNetwork");
+            }
+            const isInvalidCreds =
+                error.code === "invalid_credentials" ||
+                error.message.includes("Invalid login credentials") ||
+                error.message.toLowerCase().includes("invalid login credentials");
+            if (isInvalidCreds) {
+                throw new Error("errLogin");
+            }
+            throw new Error(error.message);
+        }
+
+        if (!data.user) {
             throw new Error("errLogin");
         }
-        throw new Error(error.message);
-    }
 
-    if (!data.user) {
-        throw new Error("errLogin");
-    }
+        const { data: profileRow, error: profileError } = await supabase
+            .from("profiles")
+            .select("id, role, name, phone, location, preferred_language, business_name")
+            .eq("id", data.user.id)
+            .single();
 
-    const { data: profileRow, error: profileError } = await supabase
-        .from("profiles")
-        .select("id, role, name, phone, location, preferred_language, business_name")
-        .eq("id", data.user.id)
-        .single();
-
-    if (profileError || !profileRow) {
-        if (profileError) {
-            console.error(profileError);
+        if (profileError || !profileRow) {
+            if (profileError) {
+                console.error(profileError);
+                if (isNetworkError(profileError)) {
+                    throw new Error("errNetwork");
+                }
+            }
+            throw new Error(profileError?.message || "Failed to load profile");
         }
-        throw new Error(profileError?.message || "Failed to load profile");
-    }
 
-    return profileFromRow(profileRow as ProfileRow);
+        return profileFromRow(profileRow as ProfileRow);
+    } catch (err) {
+        rethrowAuthError(err);
+    }
 }
 
 export async function register(input: RegisterInput, password?: string): Promise<Profile> {
@@ -177,58 +249,68 @@ export async function register(input: RegisterInput, password?: string): Promise
         return newProfile;
     }
 
-    const supabase = getSupabase();
-    const email = `${trimmedPhone}${HIDDEN_EMAIL_DOMAIN}`;
+    try {
+        const supabase = getSupabase();
+        const email = `${trimmedPhone}${HIDDEN_EMAIL_DOMAIN}`;
 
-    const { data, error } = await supabase.auth.signUp({
-        email,
-        password: pwd,
-        options: {
-            data: {
-                role: input.role,
-                name: input.name.trim(),
-                phone: trimmedPhone,
-                location: input.location.trim(),
-                preferred_language: input.preferredLanguage,
-                business_name: input.businessName?.trim() || null,
+        const { data, error } = await supabase.auth.signUp({
+            email,
+            password: pwd,
+            options: {
+                data: {
+                    role: input.role,
+                    name: input.name.trim(),
+                    phone: trimmedPhone,
+                    location: input.location.trim(),
+                    preferred_language: input.preferredLanguage,
+                    business_name: input.businessName?.trim() || null,
+                },
             },
-        },
-    });
+        });
 
-    if (error) {
-        console.error(error);
-        const isAlreadyExists =
-            error.code === "user_already_exists" ||
-            error.message.includes("already registered") ||
-            error.message.toLowerCase().includes("already registered");
-        if (isAlreadyExists) {
+        if (error) {
+            console.error(error);
+            if (isNetworkError(error)) {
+                throw new Error("errNetwork");
+            }
+            const isAlreadyExists =
+                error.code === "user_already_exists" ||
+                error.message.includes("already registered") ||
+                error.message.toLowerCase().includes("already registered");
+            if (isAlreadyExists) {
+                throw new Error("errExists");
+            }
+            throw new Error(error.message);
+        }
+
+        if (data.user?.identities && data.user.identities.length === 0) {
             throw new Error("errExists");
         }
-        throw new Error(error.message);
-    }
 
-    if (data.user?.identities && data.user.identities.length === 0) {
-        throw new Error("errExists");
-    }
-
-    if (!data.user) {
-        throw new Error("No user returned from signup");
-    }
-
-    const { data: profileRow, error: profileError } = await supabase
-        .from("profiles")
-        .select("id, role, name, phone, location, preferred_language, business_name")
-        .eq("id", data.user.id)
-        .single();
-
-    if (profileError || !profileRow) {
-        if (profileError) {
-            console.error(profileError);
+        if (!data.user) {
+            throw new Error("No user returned from signup");
         }
-        throw new Error(profileError?.message || "Failed to load profile");
-    }
 
-    return profileFromRow(profileRow as ProfileRow);
+        const { data: profileRow, error: profileError } = await supabase
+            .from("profiles")
+            .select("id, role, name, phone, location, preferred_language, business_name")
+            .eq("id", data.user.id)
+            .single();
+
+        if (profileError || !profileRow) {
+            if (profileError) {
+                console.error(profileError);
+                if (isNetworkError(profileError)) {
+                    throw new Error("errNetwork");
+                }
+            }
+            throw new Error(profileError?.message || "Failed to load profile");
+        }
+
+        return profileFromRow(profileRow as ProfileRow);
+    } catch (err) {
+        rethrowAuthError(err);
+    }
 }
 
 export async function getCurrentUser(): Promise<Profile | null> {
@@ -245,27 +327,41 @@ export async function getCurrentUser(): Promise<Profile | null> {
         return applyOverride(user);
     }
 
-    const supabase = getSupabase();
-    const {
-        data: { session },
-        error,
-    } = await supabase.auth.getSession();
+    try {
+        const supabase = getSupabase();
+        const {
+            data: { session },
+            error,
+        } = await supabase.auth.getSession();
 
-    if (error || !session?.user) {
-        return null;
+        if (error) {
+            if (isNetworkError(error)) {
+                throw new Error("errNetwork");
+            }
+            return null;
+        }
+
+        if (!session?.user) {
+            return null;
+        }
+
+        const { data: profileRow, error: profileError } = await supabase
+            .from("profiles")
+            .select("id, role, name, phone, location, preferred_language, business_name")
+            .eq("id", session.user.id)
+            .single();
+
+        if (profileError || !profileRow) {
+            if (profileError && isNetworkError(profileError)) {
+                throw new Error("errNetwork");
+            }
+            return null;
+        }
+
+        return profileFromRow(profileRow as ProfileRow);
+    } catch (err) {
+        rethrowAuthError(err);
     }
-
-    const { data: profileRow, error: profileError } = await supabase
-        .from("profiles")
-        .select("id, role, name, phone, location, preferred_language, business_name")
-        .eq("id", session.user.id)
-        .single();
-
-    if (profileError || !profileRow) {
-        return null;
-    }
-
-    return profileFromRow(profileRow as ProfileRow);
 }
 
 export async function updateProfile(
@@ -307,34 +403,41 @@ export async function updateProfile(
         };
     }
 
-    const supabase = getSupabase();
-    const updates: {
-        name?: string;
-        location?: string;
-        preferred_language?: Language;
-        business_name?: string | null;
-    } = {};
+    try {
+        const supabase = getSupabase();
+        const updates: {
+            name?: string;
+            location?: string;
+            preferred_language?: Language;
+            business_name?: string | null;
+        } = {};
 
-    if (changes.name !== undefined) updates.name = changes.name.trim();
-    if (changes.location !== undefined) updates.location = changes.location.trim();
-    if (changes.preferredLanguage !== undefined) updates.preferred_language = changes.preferredLanguage;
-    if (changes.businessName !== undefined) {
-        const trimmed = changes.businessName.trim();
-        updates.business_name = trimmed.length > 0 ? trimmed : null;
+        if (changes.name !== undefined) updates.name = changes.name.trim();
+        if (changes.location !== undefined) updates.location = changes.location.trim();
+        if (changes.preferredLanguage !== undefined) updates.preferred_language = changes.preferredLanguage;
+        if (changes.businessName !== undefined) {
+            const trimmed = changes.businessName.trim();
+            updates.business_name = trimmed.length > 0 ? trimmed : null;
+        }
+
+        const { data: profileRow, error } = await supabase
+            .from("profiles")
+            .update(updates)
+            .eq("id", id)
+            .select("id, role, name, phone, location, preferred_language, business_name")
+            .single();
+
+        if (error || !profileRow) {
+            if (error && isNetworkError(error)) {
+                throw new Error("errNetwork");
+            }
+            throw new Error(error?.message || "Failed to update profile");
+        }
+
+        return profileFromRow(profileRow as ProfileRow);
+    } catch (err) {
+        rethrowAuthError(err);
     }
-
-    const { data: profileRow, error } = await supabase
-        .from("profiles")
-        .update(updates)
-        .eq("id", id)
-        .select("id, role, name, phone, location, preferred_language, business_name")
-        .single();
-
-    if (error || !profileRow) {
-        throw new Error(error?.message || "Failed to update profile");
-    }
-
-    return profileFromRow(profileRow as ProfileRow);
 }
 
 export async function logout(): Promise<void> {
@@ -343,6 +446,13 @@ export async function logout(): Promise<void> {
         return;
     }
 
-    const supabase = getSupabase();
-    await supabase.auth.signOut();
+    try {
+        const supabase = getSupabase();
+        const { error } = await supabase.auth.signOut();
+        if (error && isNetworkError(error)) {
+            throw new Error("errNetwork");
+        }
+    } catch (err) {
+        rethrowAuthError(err);
+    }
 }

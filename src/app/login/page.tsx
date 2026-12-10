@@ -31,6 +31,8 @@ export default function LoginPage() {
     const router = useRouter();
 
     const [serverError, setServerError] = useState<string | null>(null);
+    const [lastAttempt, setLastAttempt] = useState<{ phone: string; password?: string } | null>(null);
+    const [retrying, setRetrying] = useState(false);
 
     const {
         register,
@@ -45,8 +47,11 @@ export default function LoginPage() {
     });
 
     const isMock = (process.env.NEXT_PUBLIC_BACKEND || "mock") === "mock";
+    const isNetworkOrConfigError =
+        serverError === "errNetwork" || serverError === "errConfig";
 
     const handleLogin = async (phone: string, password?: string) => {
+        setLastAttempt({ phone, password });
         try {
             setServerError(null);
             const user = await authLogin(phone, password);
@@ -64,6 +69,19 @@ export default function LoginPage() {
         await handleLogin(data.phone, data.password);
     };
 
+    const handleRetry = async () => {
+        setRetrying(true);
+        try {
+            if (lastAttempt) {
+                await handleLogin(lastAttempt.phone, lastAttempt.password);
+            } else {
+                await handleSubmit(onSubmit)();
+            }
+        } finally {
+            setRetrying(false);
+        }
+    };
+
     return (
         <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center p-4">
             <Card className="w-full max-w-md p-6">
@@ -75,8 +93,35 @@ export default function LoginPage() {
                 <CardContent className="p-0">
                     <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
                         {serverError && (
-                            <div className="rounded-lg bg-destructive/10 p-3 text-sm font-medium text-destructive">
-                                {isDictionaryKey(serverError) ? t(serverError) : serverError}
+                            <div
+                                role="alert"
+                                className="flex flex-col gap-3 rounded-lg bg-destructive/10 p-3 text-base font-medium text-destructive"
+                            >
+                                <p>{isDictionaryKey(serverError) ? t(serverError) : serverError}</p>
+                                {isNetworkOrConfigError && (
+                                    <div className="flex flex-wrap gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={isSubmitting || retrying}
+                                            onClick={handleRetry}
+                                            className="min-h-12 text-base font-medium text-foreground"
+                                        >
+                                            {t("retry")}
+                                        </Button>
+                                        {isMock && (
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                disabled={isSubmitting || retrying}
+                                                onClick={() => handleLogin("9000000001", "demo123")}
+                                                className="min-h-12 text-base font-medium"
+                                            >
+                                                {t("useDemoMode")}
+                                            </Button>
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         )}
 
@@ -112,7 +157,7 @@ export default function LoginPage() {
 
                         <Button
                             type="submit"
-                            disabled={isSubmitting}
+                            disabled={isSubmitting || retrying}
                             className="mt-2 min-h-12 w-full text-base font-semibold"
                         >
                             {t("login")}

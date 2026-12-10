@@ -175,6 +175,10 @@ export const en = {
     password: "Password",
     errPassword: "Password must be at least 6 characters",
     errLogin: "Wrong phone number or password",
+    errNetwork: "Cannot reach the server. Please check your internet and try again.",
+    errConfig: "App is not configured correctly. Please contact support.",
+    retry: "Retry",
+    useDemoMode: "Use demo mode",
 };
 
 export type Dictionary = typeof en;

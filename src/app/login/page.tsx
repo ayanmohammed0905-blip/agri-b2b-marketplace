@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { useAuth, homePathForRole } from "@/lib/auth/AuthProvider";
+import { checkBackend, type BackendStatus } from "@/lib/supabase/client";
 import { en, type Dictionary } from "@/lib/i18n/en";
 
 function isDictionaryKey(key: string): key is keyof Dictionary {
@@ -33,6 +34,8 @@ export default function LoginPage() {
     const [serverError, setServerError] = useState<string | null>(null);
     const [lastAttempt, setLastAttempt] = useState<{ phone: string; password?: string } | null>(null);
     const [retrying, setRetrying] = useState(false);
+    const [backendStatus, setBackendStatus] = useState<BackendStatus | null>(null);
+    const [checkingBackend, setCheckingBackend] = useState(false);
 
     const {
         register,
@@ -46,9 +49,27 @@ export default function LoginPage() {
         },
     });
 
-    const isMock = (process.env.NEXT_PUBLIC_BACKEND || "mock") === "mock";
+    const backendMode = process.env.NEXT_PUBLIC_BACKEND || "mock";
+    const isMock = backendMode === "mock";
+    const isSupabase = backendMode === "supabase";
     const isNetworkOrConfigError =
         serverError === "errNetwork" || serverError === "errConfig";
+
+    const runBackendCheck = useCallback(async () => {
+        if (!isSupabase) return;
+        setCheckingBackend(true);
+        try {
+            const status = await checkBackend();
+            setBackendStatus(status);
+        } finally {
+            setCheckingBackend(false);
+        }
+    }, [isSupabase]);
+
+    useEffect(() => {
+        if (!isSupabase) return;
+        void runBackendCheck();
+    }, [isSupabase, runBackendCheck]);
 
     const handleLogin = async (phone: string, password?: string) => {
         setLastAttempt({ phone, password });
@@ -91,6 +112,30 @@ export default function LoginPage() {
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
+                    {isSupabase &&
+                        (backendStatus === "unreachable" || backendStatus === "misconfigured") && (
+                            <div
+                                role="alert"
+                                className="mb-4 flex flex-col gap-3 rounded-lg bg-destructive/10 p-3 text-base font-medium text-destructive"
+                            >
+                                <p>
+                                    {backendStatus === "unreachable"
+                                        ? t("errNetwork")
+                                        : t("errConfig")}
+                                </p>
+                                {backendStatus === "unreachable" && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={checkingBackend}
+                                        onClick={() => void runBackendCheck()}
+                                        className="min-h-12 w-fit text-base font-medium text-foreground"
+                                    >
+                                        {t("retry")}
+                                    </Button>
+                                )}
+                            </div>
+                        )}
                     <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
                         {serverError && (
                             <div

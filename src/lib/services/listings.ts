@@ -193,6 +193,62 @@ export async function getListingsByFarmer(farmerId: string): Promise<Listing[]> 
     return (data as unknown as ListingRow[]).map(listingFromRow);
 }
 
+export async function uploadCropPhoto(file: File): Promise<string> {
+    if (!isSupabaseMode()) {
+        return new Promise<string>((resolve) => {
+            if (typeof FileReader === "undefined") {
+                resolve(URL.createObjectURL(file));
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                if (typeof reader.result === "string") {
+                    resolve(reader.result);
+                } else {
+                    resolve(URL.createObjectURL(file));
+                }
+            };
+            reader.onerror = () => resolve(URL.createObjectURL(file));
+            reader.readAsDataURL(file);
+        });
+    }
+
+    const supabase = getSupabase();
+    const {
+        data: { user },
+        error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+        throw new Error("errAuthRequired");
+    }
+
+    const safeFilename = file.name.replace(/[^a-zA-Z0-9._-]/g, "_") || "photo";
+    const filePath = `${user.id}/${Date.now()}-${safeFilename}`;
+
+    const { error: uploadError } = await supabase.storage
+        .from("crop-photos")
+        .upload(filePath, file, {
+            cacheControl: "3600",
+            upsert: false,
+        });
+
+    if (uploadError) {
+        console.error("Error uploading crop photo:", uploadError);
+        throw new Error(uploadError.message);
+    }
+
+    const { data: publicData } = supabase.storage
+        .from("crop-photos")
+        .getPublicUrl(filePath);
+
+    if (!publicData?.publicUrl) {
+        throw new Error("Failed to get public URL for uploaded photo");
+    }
+
+    return publicData.publicUrl;
+}
+
 export async function createListing(
     data: Omit<Listing, "id" | "isAvailable">
 ): Promise<Listing> {

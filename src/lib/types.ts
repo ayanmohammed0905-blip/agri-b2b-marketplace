@@ -64,3 +64,23 @@ export interface Order {
     farmer?: Profile;
     buyer?: Profile;
 }
+
+export type DeliveryStatus =
+    | "pending"
+    | "assigned"
+    | "picked_up"
+    | "in_transit"
+    | "delivered"
+    | "cancelled";
+
+export interface Delivery {
+    id: string;
+    orderId: string;
+    pickupLocation: string;
+    dropLocation: string;
+    scheduledAt: string | null;
+    distanceKm: number | null;
+    estimatedFare: number | null;
+    carrierName: string | null;
+    status: DeliveryStatus;
+}

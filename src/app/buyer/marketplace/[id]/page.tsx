@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PriceReference } from "@/components/listings/PriceReference";
+import { PriceForecastCard } from "@/components/listings/PriceForecastCard";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { useRequireRole } from "@/lib/auth/useRequireRole";
 import { getListingById } from "@/lib/services/listings";
@@ -237,6 +238,9 @@ function CropDetailsContent({ params }: PageProps) {
                                     crop={listing.crop}
                                     askingPrice={listing.askingPrice}
                                 />
+
+                                {/* Price Forecast component */}
+                                <PriceForecastCard crop={listing.crop} />
 
                                 {/* Order Form */}
                                 <form onSubmit={handleSubmit} className="flex flex-col gap-5 border-t border-border pt-6">

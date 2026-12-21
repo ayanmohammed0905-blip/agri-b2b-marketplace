@@ -1,4 +1,14 @@
-import type { Profile, UserRole, Language, Listing, MarketPrice, Order, OrderStatus } from "@/lib/types";
+import type {
+    Profile,
+    UserRole,
+    Language,
+    Listing,
+    MarketPrice,
+    Order,
+    OrderStatus,
+    Delivery,
+    DeliveryStatus,
+} from "@/lib/types";
 
 export interface ProfileRow {
     id: string;
@@ -142,5 +152,37 @@ export function orderFromRow(row: OrderRow): Order {
         ...(mappedListing ? { listing: mappedListing } : {}),
         ...(mappedBuyer ? { buyer: mappedBuyer } : {}),
         ...(mappedFarmer ? { farmer: mappedFarmer } : {}),
+    };
+}
+
+export interface DeliveryRow {
+    id: string;
+    order_id: string;
+    pickup_location: string;
+    drop_location: string;
+    scheduled_at: string | null;
+    distance_km: number | string | null;
+    estimated_fare: number | string | null;
+    carrier_name: string | null;
+    status: DeliveryStatus;
+}
+
+export function deliveryFromRow(row: DeliveryRow): Delivery {
+    return {
+        id: row.id,
+        orderId: row.order_id,
+        pickupLocation: row.pickup_location,
+        dropLocation: row.drop_location,
+        scheduledAt: row.scheduled_at ?? null,
+        distanceKm:
+            row.distance_km !== null && row.distance_km !== undefined
+                ? Number(row.distance_km)
+                : null,
+        estimatedFare:
+            row.estimated_fare !== null && row.estimated_fare !== undefined
+                ? Number(row.estimated_fare)
+                : null,
+        carrierName: row.carrier_name ?? null,
+        status: row.status,
     };
 }

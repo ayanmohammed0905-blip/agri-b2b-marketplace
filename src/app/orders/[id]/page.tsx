@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { StatusStepper } from "@/components/orders/StatusStepper";
+import { DeliveryPanel } from "@/components/orders/DeliveryPanel";
 import { useAuth, homePathForRole } from "@/lib/auth/AuthProvider";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { statusKey } from "@/lib/statusKeys";
@@ -376,6 +377,13 @@ function OrderDetailsContent({ params }: PageProps) {
                         </div>
                     </CardContent>
                 </Card>
+
+                {/* Transport / Deliveries Panel */}
+                <DeliveryPanel
+                    orderId={order.id}
+                    defaultPickupLocation={listing?.location || farmer?.location || ""}
+                    defaultDropLocation={buyer?.location || ""}
+                />
 
                 {/* Buyer and Farmer Cards */}
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2">

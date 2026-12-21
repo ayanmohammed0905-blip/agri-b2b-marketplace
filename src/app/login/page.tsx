@@ -68,8 +68,22 @@ export default function LoginPage() {
 
     useEffect(() => {
         if (!isSupabase) return;
-        void runBackendCheck();
-    }, [isSupabase, runBackendCheck]);
+        let active = true;
+        checkBackend()
+            .then((status) => {
+                if (active) {
+                    setBackendStatus(status);
+                }
+            })
+            .catch(() => {
+                if (active) {
+                    setBackendStatus("unreachable");
+                }
+            });
+        return () => {
+            active = false;
+        };
+    }, [isSupabase]);
 
     const handleLogin = async (phone: string, password?: string) => {
         setLastAttempt({ phone, password });

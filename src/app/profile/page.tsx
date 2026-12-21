@@ -29,14 +29,12 @@ export default function ProfilePage() {
     const { t, setLanguage } = useLanguage();
     const router = useRouter();
 
-    const [selectedLang, setSelectedLang] = useState<Language>("en");
+    const [langOverride, setLangOverride] = useState<Language | null>(null);
+    const selectedLang: Language = langOverride ?? user?.preferredLanguage ?? "en";
 
     useEffect(() => {
         if (!loading && !user) {
             router.replace("/login");
-        }
-        if (user?.preferredLanguage) {
-            setSelectedLang(user.preferredLanguage);
         }
     }, [user, loading, router]);
 
@@ -61,9 +59,6 @@ export default function ProfilePage() {
                 location: user.location,
                 businessName: user.businessName ?? "",
             });
-            if (user.preferredLanguage) {
-                setSelectedLang(user.preferredLanguage);
-            }
         }
     }, [user, reset]);
 
@@ -225,7 +220,7 @@ export default function ProfilePage() {
                                         type="button"
                                         variant={selectedLang === "en" ? "default" : "outline"}
                                         size="lg"
-                                        onClick={() => setSelectedLang("en")}
+                                        onClick={() => setLangOverride("en")}
                                         className="min-h-12 text-base font-semibold"
                                     >
                                         English
@@ -234,7 +229,7 @@ export default function ProfilePage() {
                                         type="button"
                                         variant={selectedLang === "kn" ? "default" : "outline"}
                                         size="lg"
-                                        onClick={() => setSelectedLang("kn")}
+                                        onClick={() => setLangOverride("kn")}
                                         className="min-h-12 text-base font-semibold"
                                     >
                                         ಕನ್ನಡ

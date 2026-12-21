@@ -62,6 +62,12 @@ type PriceForecastResponse =
     | ForecastInsufficientResponse
     | ForecastOkResponse;
 
+interface ForecastRequestState {
+    requestKey: string;
+    data: PriceForecastResponse | null;
+    hasError: boolean;
+}
+
 export interface PriceForecastCardProps {
     crop: string;
     market?: string;
@@ -69,16 +75,14 @@ export interface PriceForecastCardProps {
 
 export function PriceForecastCard({ crop, market }: PriceForecastCardProps) {
     const { t } = useLanguage();
-    const [forecast, setForecast] = useState<PriceForecastResponse | null>(null);
-    const [loading, setLoading] = useState(false);
-    const [hasError, setHasError] = useState(false);
+    const trimmedCrop = crop.trim();
+    const trimmedMarket = market?.trim() ?? "";
+    const requestKey = `${trimmedCrop.toLowerCase()}::${trimmedMarket.toLowerCase()}`;
+
+    const [requestState, setRequestState] = useState<ForecastRequestState | null>(null);
 
     useEffect(() => {
-        const trimmedCrop = crop.trim();
         if (!trimmedCrop) {
-            setForecast(null);
-            setHasError(false);
-            setLoading(false);
             return;
         }
 
@@ -86,14 +90,11 @@ export function PriceForecastCard({ crop, market }: PriceForecastCardProps) {
         const controller = new AbortController();
 
         const timer = setTimeout(async () => {
-            setLoading(true);
-            setHasError(false);
             try {
                 const params = new URLSearchParams({
                     crop: trimmedCrop,
                     days: "7",
                 });
-                const trimmedMarket = market?.trim();
                 if (trimmedMarket) {
                     params.set("market", trimmedMarket);
                 }
@@ -104,28 +105,33 @@ export function PriceForecastCard({ crop, market }: PriceForecastCardProps) {
 
                 if (!res.ok) {
                     if (active) {
-                        setForecast(null);
-                        setHasError(true);
+                        setRequestState({
+                            requestKey,
+                            data: null,
+                            hasError: true,
+                        });
                     }
                     return;
                 }
 
                 const payload = (await res.json()) as PriceForecastResponse;
                 if (active) {
-                    setForecast(payload);
-                    setHasError(false);
+                    setRequestState({
+                        requestKey,
+                        data: payload,
+                        hasError: false,
+                    });
                 }
             } catch (err: unknown) {
                 if (err instanceof DOMException && err.name === "AbortError") {
                     return;
                 }
                 if (active) {
-                    setForecast(null);
-                    setHasError(true);
-                }
-            } finally {
-                if (active) {
-                    setLoading(false);
+                    setRequestState({
+                        requestKey,
+                        data: null,
+                        hasError: true,
+                    });
                 }
             }
         }, 300);
@@ -135,11 +141,16 @@ export function PriceForecastCard({ crop, market }: PriceForecastCardProps) {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [crop, market]);
+    }, [trimmedCrop, trimmedMarket, requestKey]);
 
-    if (!crop.trim()) {
+    if (!trimmedCrop) {
         return null;
     }
+
+    const isCurrent = requestState?.requestKey === requestKey;
+    const loading = !isCurrent;
+    const hasError = isCurrent && requestState.hasError;
+    const forecast = isCurrent ? requestState.data : null;
 
     const latestPoint =
         forecast && "series" in forecast && forecast.series.length > 0

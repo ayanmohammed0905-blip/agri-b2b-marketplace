@@ -72,7 +72,6 @@ function OrderDetailsContent({ params }: PageProps) {
 
     const loadOrderData = useCallback(async () => {
         if (!id) return;
-        setLoadingData(true);
         try {
             const ord = await getOrderById(id);
             setOrder(ord);
@@ -94,9 +93,39 @@ function OrderDetailsContent({ params }: PageProps) {
     }, [id]);
 
     useEffect(() => {
-        if (!user) return;
-        loadOrderData();
-    }, [user, loadOrderData]);
+        if (!user || !id) return;
+        let active = true;
+        async function initialFetch() {
+            try {
+                const ord = await getOrderById(id);
+                if (!active) return;
+                setOrder(ord);
+                if (ord) {
+                    const [lst, bProfile, fProfile] = await Promise.all([
+                        getListingById(ord.listingId),
+                        getProfileById(ord.buyerId),
+                        getProfileById(ord.farmerId),
+                    ]);
+                    if (!active) return;
+                    setListing(lst ?? ord.listing ?? null);
+                    setBuyer(bProfile ?? ord.buyer ?? null);
+                    setFarmer(fProfile ?? ord.farmer ?? null);
+                }
+            } catch {
+                if (active) {
+                    setOrder(null);
+                }
+            } finally {
+                if (active) {
+                    setLoadingData(false);
+                }
+            }
+        }
+        void initialFetch();
+        return () => {
+            active = false;
+        };
+    }, [user, id]);
 
     if (loading || !user || loadingData) {
         return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 export type SpeechRecognitionLanguage = "en-IN" | "kn-IN";
 
@@ -54,6 +54,10 @@ interface WindowWithSpeechRecognition {
     webkitSpeechRecognition?: SpeechRecognitionConstructor;
 }
 
+export interface UseSpeechRecognitionOptions {
+    onEnd?: (finalTranscript: string) => void;
+}
+
 export interface UseSpeechRecognitionReturn {
     supported: boolean;
     listening: boolean;
@@ -64,22 +68,39 @@ export interface UseSpeechRecognitionReturn {
     reset(): void;
 }
 
-export function useSpeechRecognition(lang: SpeechRecognitionLanguage): UseSpeechRecognitionReturn {
-    const [supported, setSupported] = useState(false);
+function subscribeNoop(): () => void {
+    return () => {};
+}
+
+function getSpeechSupportedSnapshot(): boolean {
+    const win = window as unknown as WindowWithSpeechRecognition;
+    return Boolean(win.SpeechRecognition || win.webkitSpeechRecognition);
+}
+
+function getSpeechSupportedServerSnapshot(): boolean {
+    return false;
+}
+
+export function useSpeechRecognition(
+    lang: SpeechRecognitionLanguage,
+    options?: UseSpeechRecognitionOptions
+): UseSpeechRecognitionReturn {
+    const supported = useSyncExternalStore(
+        subscribeNoop,
+        getSpeechSupportedSnapshot,
+        getSpeechSupportedServerSnapshot
+    );
     const [listening, setListening] = useState(false);
     const [transcript, setTranscript] = useState("");
     const [error, setError] = useState<"denied" | "failed" | null>(null);
 
     const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+    const transcriptRef = useRef("");
+    const onEndRef = useRef(options?.onEnd);
 
-    // Feature detection inside useEffect so SSR and first client render match
     useEffect(() => {
-        const win = window as unknown as WindowWithSpeechRecognition;
-        const SpeechRecognitionClass = win.SpeechRecognition || win.webkitSpeechRecognition;
-        if (SpeechRecognitionClass) {
-            setSupported(true);
-        }
-    }, []);
+        onEndRef.current = options?.onEnd;
+    }, [options?.onEnd]);
 
     // Clean up on unmount
     useEffect(() => {
@@ -96,6 +117,9 @@ export function useSpeechRecognition(lang: SpeechRecognitionLanguage): UseSpeech
 
     const start = useCallback(() => {
         setError(null);
+        transcriptRef.current = "";
+        setTranscript("");
+
         const win = window as unknown as WindowWithSpeechRecognition;
         const SpeechRecognitionClass = win.SpeechRecognition || win.webkitSpeechRecognition;
 
@@ -122,11 +146,16 @@ export function useSpeechRecognition(lang: SpeechRecognitionLanguage): UseSpeech
         };
 
         recognition.onresult = (event: SpeechRecognitionEvent) => {
-            let text = "";
+            const parts: string[] = [];
             for (let i = 0; i < event.results.length; i++) {
-                text += event.results[i][0].transcript;
+                const segment = event.results[i][0]?.transcript?.trim();
+                if (segment) {
+                    parts.push(segment);
+                }
             }
-            setTranscript(text);
+            const joined = parts.join(" ").replace(/\s+/g, " ").trim();
+            transcriptRef.current = joined;
+            setTranscript(joined);
         };
 
         recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
@@ -140,6 +169,9 @@ export function useSpeechRecognition(lang: SpeechRecognitionLanguage): UseSpeech
 
         recognition.onend = () => {
             setListening(false);
+            if (transcriptRef.current.trim()) {
+                onEndRef.current?.(transcriptRef.current);
+            }
         };
 
         recognitionRef.current = recognition;
@@ -171,6 +203,7 @@ export function useSpeechRecognition(lang: SpeechRecognitionLanguage): UseSpeech
                 // ignore
             }
         }
+        transcriptRef.current = "";
         setListening(false);
         setTranscript("");
         setError(null);

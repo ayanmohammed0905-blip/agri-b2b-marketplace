@@ -332,7 +332,7 @@ export default function BuyerMarketplacePage() {
                             <ListingCard
                                 key={listing.id}
                                 listing={listing}
-                                farmerName={farmersMap[listing.farmerId]}
+                                farmerName={farmersMap[listing.farmerId] || listing.farmerName}
                                 selected={selectedIds.includes(listing.id)}
                                 onToggleCompare={() => handleToggleCompare(listing.id)}
                             />

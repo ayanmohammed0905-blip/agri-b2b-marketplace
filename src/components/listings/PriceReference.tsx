@@ -14,28 +14,44 @@ export interface PriceReferenceProps {
 
 export function PriceReference({ crop, askingPrice }: PriceReferenceProps) {
     const { t } = useLanguage();
-    const [priceData, setPriceData] = useState<MarketPrice | null>(null);
+    const [priceState, setPriceState] = useState<{
+        cropKey: string;
+        data: MarketPrice | null;
+    } | null>(null);
+
+    const normalizedCrop = crop.trim().toLowerCase();
 
     useEffect(() => {
-        const trimmed = crop.trim();
-        if (!trimmed) {
-            setPriceData(null);
+        if (!normalizedCrop) {
             return;
         }
 
+        let active = true;
         const timer = setTimeout(async () => {
             try {
-                const res = await getReferencePrice(trimmed);
-                setPriceData(res);
+                const res = await getReferencePrice(normalizedCrop);
+                if (active) {
+                    setPriceState({ cropKey: normalizedCrop, data: res });
+                }
             } catch {
-                setPriceData(null);
+                if (active) {
+                    setPriceState({ cropKey: normalizedCrop, data: null });
+                }
             }
         }, 300);
 
-        return () => clearTimeout(timer);
-    }, [crop]);
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [normalizedCrop]);
 
-    if (!crop.trim() || !priceData) {
+    const priceData =
+        normalizedCrop && priceState?.cropKey === normalizedCrop
+            ? priceState.data
+            : null;
+
+    if (!normalizedCrop || !priceData) {
         return null;
     }
 

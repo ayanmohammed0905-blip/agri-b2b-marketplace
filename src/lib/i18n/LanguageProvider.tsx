@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useSyncExternalStore } from "react";
 import type { Language } from "@/lib/types";
 import { en, type Dictionary } from "./en";
 import { kn } from "./kn";
@@ -16,25 +16,49 @@ const dictionaries: Record<Language, Dictionary> = {
     kn,
 };
 
+const LANGUAGE_CHANGE_EVENT = "agri-language-change";
+
+function subscribeLanguage(onStoreChange: () => void): () => void {
+    window.addEventListener("storage", onStoreChange);
+    window.addEventListener(LANGUAGE_CHANGE_EVENT, onStoreChange);
+    return () => {
+        window.removeEventListener("storage", onStoreChange);
+        window.removeEventListener(LANGUAGE_CHANGE_EVENT, onStoreChange);
+    };
+}
+
+function getLanguageSnapshot(): Language {
+    try {
+        const stored = localStorage.getItem("language");
+        if (stored === "en" || stored === "kn") {
+            return stored;
+        }
+    } catch {
+        // Ignore storage read errors
+    }
+    return "en";
+}
+
+function getLanguageServerSnapshot(): Language {
+    return "en";
+}
+
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-    const [language, setLanguageState] = useState<Language>("en");
-
-    useEffect(() => {
-        try {
-            const stored = localStorage.getItem("language");
-            if (stored === "en" || stored === "kn") {
-                setLanguageState(stored);
-            }
-        } catch { }
-    }, []);
+    const language = useSyncExternalStore(
+        subscribeLanguage,
+        getLanguageSnapshot,
+        getLanguageServerSnapshot
+    );
 
     const setLanguage = (lang: Language) => {
-        setLanguageState(lang);
         try {
             localStorage.setItem("language", lang);
-        } catch { }
+        } catch {
+            // Ignore storage write errors
+        }
+        window.dispatchEvent(new Event(LANGUAGE_CHANGE_EVENT));
     };
 
     useEffect(() => {

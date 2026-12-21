@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Mic, MicOff } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +21,29 @@ export function VoiceListingPanel({ onParsed }: VoiceListingPanelProps) {
     const { language, t } = useLanguage();
     const speechLang: SpeechRecognitionLanguage = language === "kn" ? "kn-IN" : "en-IN";
 
+    const [typedText, setTypedText] = useState("");
+    const [lastFound, setLastFound] = useState<ParsedListing | null>(null);
+
+    const executeParse = useCallback(
+        (textToParse: string) => {
+            const fields = parseListing(textToParse);
+            const hasField =
+                fields.crop !== undefined ||
+                fields.quantity !== undefined ||
+                fields.unit !== undefined ||
+                fields.askingPrice !== undefined;
+
+            if (!hasField) {
+                toast.error(t("voiceNothing"));
+            } else {
+                setLastFound(fields);
+                onParsed(fields);
+                toast.success(t("voiceFilled"));
+            }
+        },
+        [onParsed, t]
+    );
+
     const {
         supported,
         listening,
@@ -28,39 +51,7 @@ export function VoiceListingPanel({ onParsed }: VoiceListingPanelProps) {
         error,
         start,
         stop,
-    } = useSpeechRecognition(speechLang);
-
-    const [typedText, setTypedText] = useState("");
-    const [lastFound, setLastFound] = useState<ParsedListing | null>(null);
-
-    const prevListeningRef = useRef(listening);
-
-    const executeParse = (textToParse: string) => {
-        const fields = parseListing(textToParse);
-        const hasField =
-            fields.crop !== undefined ||
-            fields.quantity !== undefined ||
-            fields.unit !== undefined ||
-            fields.askingPrice !== undefined;
-
-        if (!hasField) {
-            toast.error(t("voiceNothing"));
-        } else {
-            setLastFound(fields);
-            onParsed(fields);
-            toast.success(t("voiceFilled"));
-        }
-    };
-
-    // When speech ends and a transcript exists, parse it automatically
-    useEffect(() => {
-        if (prevListeningRef.current && !listening) {
-            if (transcript.trim()) {
-                executeParse(transcript);
-            }
-        }
-        prevListeningRef.current = listening;
-    }, [listening, transcript]);
+    } = useSpeechRecognition(speechLang, { onEnd: executeParse });
 
     // Toast errors if mic fails
     useEffect(() => {

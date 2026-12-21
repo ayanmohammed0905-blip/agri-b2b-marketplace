@@ -24,6 +24,11 @@ export function Navbar() {
 
     const dashboardHref = user ? homePathForRole(user.role) : "/farmer/dashboard";
 
+    const desktopLinkClass =
+        "text-sm text-white/80 hover:text-white whitespace-nowrap transition-colors";
+    const mobileLinkClass =
+        "flex min-h-[44px] items-center text-sm text-white/80 hover:text-white transition-colors";
+
     return (
         <header className="sticky top-0 z-50 border-b border-white/10 bg-brand-dark text-white">
             <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
@@ -42,57 +47,36 @@ export function Navbar() {
                 {/* Middle (hidden below md) */}
                 <div className="hidden md:flex items-center gap-3 lg:gap-5">
                     {!user && (
-                        <Link href="/" className="text-sm text-white/80 hover:text-white whitespace-nowrap">
+                        <Link href="/" className={desktopLinkClass}>
                             {t("home")}
                         </Link>
                     )}
-                    <Link
-                        href="/buyer/marketplace"
-                        className="text-sm text-white/80 hover:text-white whitespace-nowrap"
-                    >
+                    <Link href="/buyer/marketplace" className={desktopLinkClass}>
                         {t("marketplace")}
                     </Link>
-                    <Link
-                        href={dashboardHref}
-                        className="text-sm text-white/80 hover:text-white whitespace-nowrap"
-                    >
+                    <Link href={dashboardHref} className={desktopLinkClass}>
                         {t("dashboard")}
                     </Link>
                     {user && user.role === "farmer" && (
                         <>
-                            <Link
-                                href="/farmer/dashboard"
-                                className="text-sm text-white/80 hover:text-white whitespace-nowrap"
-                            >
+                            <Link href="/farmer/listings" className={desktopLinkClass}>
                                 {t("myListings")}
                             </Link>
-                            <Link
-                                href="/farmer/listings/new"
-                                className="text-sm text-white/80 hover:text-white whitespace-nowrap"
-                            >
+                            <Link href="/farmer/listings/new" className={desktopLinkClass}>
                                 {t("addCrop")}
                             </Link>
-                            <Link
-                                href="/farmer/orders"
-                                className="text-sm text-white/80 hover:text-white whitespace-nowrap"
-                            >
+                            <Link href="/farmer/orders" className={desktopLinkClass}>
                                 {t("viewOrders")}
                             </Link>
                         </>
                     )}
                     {user && user.role === "buyer" && (
-                        <Link
-                            href="/buyer/orders"
-                            className="text-sm text-white/80 hover:text-white whitespace-nowrap"
-                        >
+                        <Link href="/buyer/orders" className={desktopLinkClass}>
                             {t("viewOrders")}
                         </Link>
                     )}
                     {user && (
-                        <Link
-                            href="/profile"
-                            className="text-sm text-white/80 hover:text-white whitespace-nowrap"
-                        >
+                        <Link href="/profile" className={desktopLinkClass}>
                             {t("profile")}
                         </Link>
                     )}
@@ -145,7 +129,7 @@ export function Navbar() {
                             <Link
                                 href="/"
                                 onClick={() => setIsOpen(false)}
-                                className="flex min-h-[44px] items-center text-sm text-white/80 hover:text-white"
+                                className={mobileLinkClass}
                             >
                                 {t("home")}
                             </Link>
@@ -153,14 +137,14 @@ export function Navbar() {
                         <Link
                             href="/buyer/marketplace"
                             onClick={() => setIsOpen(false)}
-                            className="flex min-h-[44px] items-center text-sm text-white/80 hover:text-white"
+                            className={mobileLinkClass}
                         >
                             {t("marketplace")}
                         </Link>
                         <Link
                             href={dashboardHref}
                             onClick={() => setIsOpen(false)}
-                            className="flex min-h-[44px] items-center text-sm text-white/80 hover:text-white"
+                            className={mobileLinkClass}
                         >
                             {t("dashboard")}
                         </Link>
@@ -168,23 +152,23 @@ export function Navbar() {
                         {user && user.role === "farmer" && (
                             <>
                                 <Link
-                                    href="/farmer/dashboard"
+                                    href="/farmer/listings"
                                     onClick={() => setIsOpen(false)}
-                                    className="flex min-h-[44px] items-center text-sm text-white/80 hover:text-white"
+                                    className={mobileLinkClass}
                                 >
                                     {t("myListings")}
                                 </Link>
                                 <Link
                                     href="/farmer/listings/new"
                                     onClick={() => setIsOpen(false)}
-                                    className="flex min-h-[44px] items-center text-sm text-white/80 hover:text-white"
+                                    className={mobileLinkClass}
                                 >
                                     {t("addCrop")}
                                 </Link>
                                 <Link
                                     href="/farmer/orders"
                                     onClick={() => setIsOpen(false)}
-                                    className="flex min-h-[44px] items-center text-sm text-white/80 hover:text-white"
+                                    className={mobileLinkClass}
                                 >
                                     {t("viewOrders")}
                                 </Link>
@@ -195,7 +179,7 @@ export function Navbar() {
                             <Link
                                 href="/buyer/orders"
                                 onClick={() => setIsOpen(false)}
-                                className="flex min-h-[44px] items-center text-sm text-white/80 hover:text-white"
+                                className={mobileLinkClass}
                             >
                                 {t("viewOrders")}
                             </Link>
@@ -205,7 +189,7 @@ export function Navbar() {
                             <Link
                                 href="/profile"
                                 onClick={() => setIsOpen(false)}
-                                className="flex min-h-[44px] items-center text-sm text-white/80 hover:text-white"
+                                className={mobileLinkClass}
                             >
                                 {t("profile")}
                             </Link>

@@ -215,6 +215,13 @@ export const en = {
     uploadingPhoto: "Uploading...",
     photoUploadFailed: "Upload failed",
     removePhoto: "Remove photo",
+    unavailable: "Unavailable",
+    markAvailable: "Mark available",
+    markUnavailable: "Mark unavailable",
+    deleteListing: "Delete",
+    listingUpdated: "Listing updated",
+    listingDeleted: "Listing deleted",
+    buyerOnlyOrderNote: "Sign in with a buyer account to place orders.",
 };
 
 export type Dictionary = typeof en;

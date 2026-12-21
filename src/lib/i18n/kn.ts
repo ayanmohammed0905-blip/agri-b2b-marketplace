@@ -217,4 +217,11 @@ export const kn: Dictionary = {
     uploadingPhoto: "ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
     photoUploadFailed: "ಅಪ್‌ಲೋಡ್ ವಿಫಲವಾಗಿದೆ",
     removePhoto: "ಫೋಟೋ ತೆಗೆದುಹಾಕಿ",
+    unavailable: "ಲಭ್ಯವಿಲ್ಲ",
+    markAvailable: "ಲಭ್ಯವಿದೆ ಎಂದು ಗುರುತಿಸಿ",
+    markUnavailable: "ಲಭ್ಯವಿಲ್ಲ ಎಂದು ಗುರುತಿಸಿ",
+    deleteListing: "ಅಳಿಸಿ",
+    listingUpdated: "ಪಟ್ಟಿ ನವೀಕರಿಸಲಾಗಿದೆ",
+    listingDeleted: "ಪಟ್ಟಿ ಅಳಿಸಲಾಗಿದೆ",
+    buyerOnlyOrderNote: "ಆರ್ಡರ್ ಮಾಡಲು ಖರೀದಿದಾರರ ಖಾತೆಯಿಂದ ಲಾಗಿನ್ ಆಗಿ.",
 };

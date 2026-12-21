@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { FilterX } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,14 +17,22 @@ import {
 import { ListingCard } from "@/components/listings/ListingCard";
 import { CompareDialog } from "@/components/listings/CompareDialog";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
-import { useRequireRole } from "@/lib/auth/useRequireRole";
+import { useAuth } from "@/lib/auth/AuthProvider";
 import { getListings, type ListingFilters } from "@/lib/services/listings";
 import { getProfileById } from "@/lib/services/profiles";
 import type { Listing } from "@/lib/types";
 
 export default function BuyerMarketplacePage() {
-    const { user, ready } = useRequireRole("buyer");
+    const { user, loading } = useAuth();
+    const router = useRouter();
+    const ready = !loading && user !== null;
     const { t } = useLanguage();
+
+    useEffect(() => {
+        if (!loading && !user) {
+            router.replace("/login");
+        }
+    }, [loading, user, router]);
 
     // Listings & reference state
     const [listings, setListings] = useState<Listing[]>([]);
